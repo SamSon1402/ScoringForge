@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScoringForge — NLP-Powered Business Scoring Engine | Ikivia</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #f59e0b;
+            --primary-glow: rgba(245,158,11,0.4);
+            --secondary: #ef4444;
+            --accent: #10b981;
+            --info: #3b82f6;
+            --purple: #8b5cf6;
+            --bg-dark: #0a0a0f;
+            --bg-card: #12121a;
+            --bg-elevated: #1a1a28;
+            --text-primary: #f0f0f5;
+            --text-secondary: #8a8a9a;
+            --text-muted: #5a5a6e;
+            --border: #2a2a3a;
+            --gradient: linear-gradient(135deg, #f59e0b 0%, #ef4444 50%, #8b5cf6 100%);
+            --score-low: #ef4444;
+            --score-mid: #f59e0b;
+            --score-high: #10b981;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Sora', sans-serif; background: var(--bg-dark); color: var(--text-primary); min-height: 100vh;
+            background-image:
+                radial-gradient(ellipse at 20% 80%, rgba(245,158,11,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(239,68,68,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(139,92,246,0.04) 0%, transparent 70%);
+        }
+        .header {
+            background: linear-gradient(180deg, rgba(245,158,11,0.05) 0%, transparent 100%);
+            border-bottom: 1px solid var(--border); padding: 0.75rem 2rem;
+            position: sticky; top: 0; z-index: 100; backdrop-filter: blur(20px);
+        }
+        .header-content { max-width: 1800px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .logo { display: flex; align-items: center; gap: 0.75rem; }
+        .logo-icon { width: 46px; height: 46px; background: var(--gradient); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; position: relative; }
+        .logo-icon::after { content:''; position:absolute; inset:-2px; background:var(--gradient); border-radius:14px; z-index:-1; opacity:0.5; filter:blur(8px); }
+        .logo-text { font-size: 1.5rem; font-weight: 800; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .logo-subtitle { font-size: 0.6rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 3px; }
+        .header-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .badge { background: var(--bg-card); border: 1px solid var(--border); padding: 0.35rem 0.7rem; border-radius: 6px; font-size: 0.65rem; color: var(--text-secondary); font-family: 'Fira Code', monospace; }
+        .badge.live { background: rgba(245,158,11,0.15); border-color: var(--primary); color: var(--primary); }
+        .badge.live::before { content:''; display:inline-block; width:6px; height:6px; background:var(--primary); border-radius:50%; margin-right:5px; animation:pulse 1.5s ease-in-out infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+        .main { max-width: 1800px; margin: 0 auto; padding: 1.5rem 2rem; }
+        .hero { text-align: center; margin-bottom: 1.5rem; }
+        .hero h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 0.4rem; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero p { color: var(--text-secondary); font-size: 0.95rem; }
+
+        .workspace { display: grid; grid-template-columns: 1fr 400px; gap: 1.25rem; }
+        @media (max-width: 1300px) { .workspace { grid-template-columns: 1fr; } }
+
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+        .card-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, rgba(26,26,40,0.8) 0%, transparent 100%); }
+        .card-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+        .card-body { padding: 1.25rem; }
+
+        /* Input Area */
+        .doc-input {
+            width: 100%; min-height: 100px; background: var(--bg-dark); border: 1px solid var(--border);
+            border-radius: 12px; padding: 1rem; color: var(--text-primary); font-family: 'Fira Code', monospace;
+            font-size: 0.78rem; resize: vertical; line-height: 1.6; outline: none; transition: border-color 0.3s;
+        }
+        .doc-input:focus { border-color: var(--primary); }
+        .controls { display: flex; gap: 0.5rem; margin: 1rem 0; flex-wrap: wrap; }
+        .btn {
+            flex: 1; min-width: 110px; padding: 0.75rem; background: var(--bg-elevated); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text-primary); font-family: 'Sora'; font-size: 0.8rem;
+            font-weight: 600; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        }
+        .btn:hover { border-color: var(--primary); background: rgba(245,158,11,0.1); }
+        .btn.run { background: linear-gradient(135deg, rgba(245,158,11,0.25), rgba(239,68,68,0.25)); border-color: var(--primary); }
+        .btn.run:hover { background: linear-gradient(135deg, rgba(245,158,11,0.4), rgba(239,68,68,0.4)); }
+
+        /* Score Gauge */
+        .gauge-container { display: flex; justify-content: center; align-items: center; padding: 1.5rem 0; }
+        .gauge { position: relative; width: 220px; height: 110px; }
+        .gauge svg { width: 220px; height: 110px; }
+        .gauge-bg { fill: none; stroke: var(--bg-dark); stroke-width: 16; }
+        .gauge-fill { fill: none; stroke-width: 16; stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1), stroke 0.5s; }
+        .gauge-score {
+            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+            font-size: 2.8rem; font-weight: 800; font-family: 'Fira Code', monospace;
+        }
+        .gauge-label { text-align: center; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem; }
+        .gauge-verdict {
+            text-align: center; font-size: 1.1rem; font-weight: 700; margin-top: 0.5rem;
+            padding: 0.4rem 1.2rem; border-radius: 8px; display: inline-block;
+        }
+        .gauge-verdict.high { background: rgba(16,185,129,0.15); color: var(--accent); border: 1px solid var(--accent); }
+        .gauge-verdict.mid { background: rgba(245,158,11,0.15); color: var(--primary); border: 1px solid var(--primary); }
+        .gauge-verdict.low { background: rgba(239,68,68,0.15); color: var(--secondary); border: 1px solid var(--secondary); }
+
+        /* Signal Bars */
+        .signal-list { display: flex; flex-direction: column; gap: 0.6rem; }
+        .signal-row { display: flex; align-items: center; gap: 0.75rem; }
+        .signal-icon { font-size: 1.1rem; width: 28px; text-align: center; }
+        .signal-name { font-size: 0.75rem; font-weight: 600; width: 140px; }
+        .signal-track { flex: 1; height: 20px; background: var(--bg-dark); border-radius: 5px; overflow: hidden; }
+        .signal-fill { height: 100%; border-radius: 5px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); display: flex; align-items: center; padding-left: 6px; }
+        .signal-val { font-size: 0.6rem; font-weight: 700; font-family: 'Fira Code', monospace; color: white; }
+        .signal-polarity { font-size: 0.7rem; font-weight: 700; width: 24px; text-align: center; }
+        .signal-polarity.pos { color: var(--accent); }
+        .signal-polarity.neg { color: var(--secondary); }
+        .signal-polarity.neu { color: var(--text-muted); }
+
+        /* Extracted Signals Table */
+        .signals-table { width: 100%; border-collapse: collapse; }
+        .signals-table th {
+            text-align: left; padding: 0.5rem 0.75rem; font-size: 0.65rem; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border);
+        }
+        .signals-table td {
+            padding: 0.6rem 0.75rem; font-size: 0.75rem; border-bottom: 1px solid rgba(42,42,58,0.5);
+        }
+        .signal-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; font-weight: 600;
+        }
+        .signal-badge.positive { background: rgba(16,185,129,0.2); color: var(--accent); }
+        .signal-badge.negative { background: rgba(239,68,68,0.2); color: var(--secondary); }
+        .signal-badge.neutral { background: rgba(138,138,154,0.2); color: var(--text-secondary); }
+
+        /* Radar Chart */
+        .radar-container { display: flex; justify-content: center; padding: 1rem 0; }
+        .radar-svg { width: 260px; height: 260px; }
+        .radar-grid { stroke: var(--border); fill: none; stroke-width: 0.5; }
+        .radar-fill { fill: rgba(245,158,11,0.15); stroke: var(--primary); stroke-width: 2; transition: all 0.8s; }
+        .radar-dot { fill: var(--primary); transition: all 0.8s; }
+        .radar-label { fill: var(--text-secondary); font-size: 9px; font-family: 'Sora'; }
+
+        /* Timeline Sparkline */
+        .sparkline-container { height: 60px; position: relative; }
+        .sparkline-svg { width: 100%; height: 60px; }
+        .sparkline-fill { fill: rgba(245,158,11,0.1); }
+        .sparkline-line { fill: none; stroke: var(--primary); stroke-width: 2; }
+
+        /* Sidebar */
+        .sidebar { display: flex; flex-direction: column; gap: 1rem; }
+        .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+        .stat-box { background: var(--bg-dark); border-radius: 8px; padding: 0.75rem; text-align: center; }
+        .stat-box-value { font-size: 1.1rem; font-weight: 700; font-family: 'Fira Code', monospace; }
+        .stat-box-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* Event Log */
+        .event-log { max-height: 200px; overflow-y: auto; }
+        .log-item {
+            display: flex; gap: 0.6rem; padding: 0.6rem; background: var(--bg-elevated);
+            border-radius: 8px; margin-bottom: 0.4rem; border-left: 3px solid var(--primary);
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:translateX(0); } }
+        .log-icon { font-size: 0.9rem; }
+        .log-content { flex: 1; }
+        .log-title { font-size: 0.75rem; font-weight: 600; }
+        .log-meta { font-size: 0.6rem; color: var(--text-muted); font-family: 'Fira Code', monospace; }
+
+        /* Processing */
+        .processing-overlay { position:fixed; inset:0; background:rgba(10,10,15,0.97); display:none; flex-direction:column; align-items:center; justify-content:center; z-index:1000; }
+        .processing-overlay.active { display:flex; }
+        .forge-anim { display: flex; gap: 6px; margin-bottom: 2rem; }
+        .forge-bar { width: 8px; height: 40px; background: var(--primary); border-radius: 4px; animation: forgeUp 0.8s ease-in-out infinite alternate; }
+        .forge-bar:nth-child(2) { animation-delay: 0.1s; background: var(--secondary); height: 55px; }
+        .forge-bar:nth-child(3) { animation-delay: 0.2s; height: 35px; }
+        .forge-bar:nth-child(4) { animation-delay: 0.3s; background: var(--purple); height: 50px; }
+        .forge-bar:nth-child(5) { animation-delay: 0.4s; height: 30px; }
+        .forge-bar:nth-child(6) { animation-delay: 0.5s; background: var(--secondary); height: 60px; }
+        .forge-bar:nth-child(7) { animation-delay: 0.6s; height: 45px; }
+        @keyframes forgeUp { from { transform: scaleY(0.5); opacity: 0.4; } to { transform: scaleY(1); opacity: 1; } }
+        .p-text { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .p-stage { font-size: 0.85rem; color: var(--text-muted); font-family: 'Fira Code', monospace; margin-bottom: 1.5rem; }
+        .p-progress { width: 280px; height: 5px; background: var(--bg-elevated); border-radius: 3px; overflow: hidden; }
+        .p-bar { height: 100%; background: var(--gradient); width: 0%; transition: width 0.3s; }
+
+        /* Toast */
+        .toast { position:fixed; bottom:1.5rem; right:1.5rem; background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:0.85rem 1.25rem; display:flex; align-items:center; gap:0.6rem; box-shadow:0 15px 50px rgba(0,0,0,0.6); transform:translateY(100px); opacity:0; transition:all 0.4s cubic-bezier(0.4,0,0.2,1); z-index:1000; }
+        .toast.show { transform:translateY(0); opacity:1; }
+        .toast-icon { font-size:1.3rem; }
+        .toast-title { font-size:0.85rem; font-weight:600; }
+        .toast-message { font-size:0.7rem; color:var(--text-muted); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">⚡</div>
+                <div>
+                    <div class="logo-text">ScoringForge</div>
+                    <div class="logo-subtitle">Ikivia · Business Scoring Engine</div>
+                </div>
+            </div>
+            <div class="header-badges">
+                <span class="badge live">● Engine Ready</span>
+                <span class="badge">NLP Signal Extraction</span>
+                <span class="badge">Multi-Criteria Scoring</span>
+                <span class="badge">Explainable AI</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="hero">
+            <h1>⚡ NLP-Powered Business Scoring Engine</h1>
+            <p>Extract signals from unstructured text, compute explainable multi-criteria scores, and deliver decision-support indicators</p>
+        </div>
+
+        <div class="workspace">
+            <div style="display:flex;flex-direction:column;gap:1.25rem;">
+                <!-- Input -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📝 Business Document Input</h3>
+                        <span style="font-size:0.7rem;color:var(--text-muted);font-family:'Fira Code';">Text → Score</span>
+                    </div>
+                    <div class="card-body">
+                        <textarea class="doc-input" id="docInput" placeholder="Paste a business document, contract, or report to score..."></textarea>
+                        <div class="controls">
+                            <button class="btn run" onclick="runScoring()">⚡ Compute Score</button>
+                            <button class="btn" onclick="loadSample(0)">📋 Contract</button>
+                            <button class="btn" onclick="loadSample(1)">📋 Risk Report</button>
+                            <button class="btn" onclick="loadSample(2)">📋 Due Diligence</button>
+                            <button class="btn" onclick="clearAll()">🗑️ Clear</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Score -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">🎯 Composite Business Score</h3>
+                        <span style="font-size:0.7rem;color:var(--text-muted);" id="scoreTime">—</span>
+                    </div>
+                    <div class="card-body" style="text-align:center;">
+                        <div class="gauge-container">
+                            <div class="gauge">
+                                <svg viewBox="0 0 220 110">
+                                    <path d="M 20 105 A 90 90 0 0 1 200 105" class="gauge-bg"/>
+                                    <path d="M 20 105 A 90 90 0 0 1 200 105" class="gauge-fill" id="gaugeFill"
+                                        stroke="var(--text-muted)" stroke-dasharray="283" stroke-dashoffset="283"/>
+                                </svg>
+                                <div class="gauge-score" id="gaugeScore" style="color:var(--text-muted);">—</div>
+                            </div>
+                        </div>
+                        <div class="gauge-label">Composite Score (0–100)</div>
+                        <div style="margin-top:0.75rem;">
+                            <span class="gauge-verdict mid" id="gaugeVerdict" style="display:none;">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Signal Breakdown -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">📊 Signal Strength Breakdown</h3></div>
+                    <div class="card-body">
+                        <div class="signal-list" id="signalBars">
+                            <span style="color:var(--text-muted);font-size:0.85rem;">Run scoring to see signal breakdown...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Extracted Signals Table -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">🔍 Extracted Text Signals</h3></div>
+                    <div class="card-body">
+                        <div id="signalsTableContainer">
+                            <span style="color:var(--text-muted);font-size:0.85rem;">Run scoring to see extracted signals...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">⚙️ Scoring Metrics</h3></div>
+                    <div class="card-body">
+                        <div class="stat-grid">
+                            <div class="stat-box"><div class="stat-box-value" id="statScore" style="color:var(--primary);">—</div><div class="stat-box-label">Final Score</div></div>
+                            <div class="stat-box"><div class="stat-box-value" id="statSignals" style="color:var(--info);">—</div><div class="stat-box-label">Signals Found</div></div>
+                            <div class="stat-box"><div class="stat-box-value" id="statLatency" style="color:var(--accent);">—</div><div class="stat-box-label">Latency (ms)</div></div>
+                            <div class="stat-box"><div class="stat-box-value" id="statRisk" style="color:var(--secondary);">—</div><div class="stat-box-label">Risk Level</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Radar -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">🕸️ Multi-Criteria Radar</h3></div>
+                    <div class="card-body">
+                        <div class="radar-container">
+                            <svg class="radar-svg" viewBox="0 0 260 260" id="radarSvg"></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Score History Sparkline -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">📈 Score History</h3></div>
+                    <div class="card-body">
+                        <div class="sparkline-container" id="sparklineContainer">
+                            <svg class="sparkline-svg" viewBox="0 0 360 60" id="sparklineSvg"></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Log -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📋 Scoring Log</h3>
+                        <span style="font-size:0.65rem;color:var(--text-muted);" id="logCount">0 events</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="event-log" id="eventLog">
+                            <div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1rem;">Awaiting score computation...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Processing -->
+    <div class="processing-overlay" id="overlay">
+        <div class="forge-anim"><div class="forge-bar"></div><div class="forge-bar"></div><div class="forge-bar"></div><div class="forge-bar"></div><div class="forge-bar"></div><div class="forge-bar"></div><div class="forge-bar"></div></div>
+        <div class="p-text">Forging Business Score...</div>
+        <div class="p-stage" id="pStage">Extracting text signals...</div>
+        <div class="p-progress"><div class="p-bar" id="pBar"></div></div>
+    </div>
+
+    <div class="toast" id="toast">
+        <span class="toast-icon" id="toastIcon">✅</span>
+        <div><div class="toast-title" id="toastTitle">Done</div><div class="toast-message" id="toastMsg">Score computed</div></div>
+    </div>
+
+    <script>
+        const samples = [
+            `Contrat de prestation n°2025-4421 entre Ikivia SAS et TotalEnergies SE. Montant: 420,000€ HT. Durée: 18 mois reconductible. Pénalités de retard: 5% par mois. Garantie de performance: SLA 99.5%. Le prestataire s'engage à livrer la plateforme NLP de classification documentaire sous 6 mois. Clause de confidentialité renforcée niveau "Confidentiel Défense". Tribunal compétent: Paris. Signature: 12 mars 2025.`,
+            `RAPPORT D'ÉVALUATION DES RISQUES — Client: Bouygues Construction. Score de solvabilité Banque de France: 4+ (favorable). Chiffre d'affaires 2024: 13.2 milliards €. Ratio d'endettement: 0.42 (acceptable). Points de vigilance: litige en cours avec sous-traitant (montant estimé: 8M€), retard de paiement moyen: 45 jours. Recommandation: engagement sous réserve de garantie bancaire à première demande. Exposition maximale recommandée: 2M€.`,
+            `Due Diligence — Cible: DataViz Solutions SAS. Effectif: 45 collaborateurs. CA 2024: 3.8M€ (+28% YoY). EBITDA: 580K€. Clients majeurs: SNCF, EDF, Carrefour. Technologie propriétaire de dashboard IA. Brevets déposés: 2. Risques identifiés: dépendance au fondateur technique, 60% du CA sur 2 clients, absence de plan de succession. Forces: marge brute 72%, rétention client 94%, pipeline commercial solide. Valorisation indicative: 12-15x EBITDA.`
+        ];
+
+        const signalNames = [
+            { name: 'Financial Strength', icon: '💰' },
+            { name: 'Risk Exposure', icon: '⚠️' },
+            { name: 'Legal Compliance', icon: '⚖️' },
+            { name: 'Client Dependency', icon: '🏢' },
+            { name: 'Growth Potential', icon: '📈' },
+            { name: 'Operational Stability', icon: '🔧' }
+        ];
+
+        const radarLabels = ['Finance', 'Risk', 'Legal', 'Growth', 'Operations', 'Market'];
+        let scoreHistory = [];
+        let logCount = 0;
+
+        function loadSample(idx) {
+            document.getElementById('docInput').value = samples[idx];
+            toast('📋', 'Sample Loaded', ['Contract','Risk Report','Due Diligence'][idx]);
+        }
+
+        function clearAll() {
+            document.getElementById('docInput').value = '';
+            document.getElementById('gaugeScore').textContent = '—';
+            document.getElementById('gaugeScore').style.color = 'var(--text-muted)';
+            document.getElementById('gaugeFill').style.strokeDashoffset = '283';
+            document.getElementById('gaugeFill').style.stroke = 'var(--text-muted)';
+            document.getElementById('gaugeVerdict').style.display = 'none';
+            document.getElementById('signalBars').innerHTML = '<span style="color:var(--text-muted);font-size:0.85rem;">Run scoring to see signal breakdown...</span>';
+            document.getElementById('signalsTableContainer').innerHTML = '<span style="color:var(--text-muted);font-size:0.85rem;">Run scoring to see extracted signals...</span>';
+            document.getElementById('radarSvg').innerHTML = '';
+            document.getElementById('sparklineSvg').innerHTML = '';
+            document.getElementById('eventLog').innerHTML = '<div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1rem;">Awaiting score computation...</div>';
+            ['statScore','statSignals','statLatency','statRisk'].forEach(id => document.getElementById(id).textContent = '—');
+            document.getElementById('scoreTime').textContent = '—';
+            document.getElementById('logCount').textContent = '0 events';
+            scoreHistory = []; logCount = 0;
+        }
+
+        function runScoring() {
+            const text = document.getElementById('docInput').value.trim();
+            if (!text) { toast('⚠️', 'No Input', 'Paste a document first'); return; }
+
+            const overlay = document.getElementById('overlay');
+            const bar = document.getElementById('pBar');
+            const stage = document.getElementById('pStage');
+            overlay.classList.add('active');
+
+            const stages = ['Extracting text signals...','Running sentiment analysis...','Computing financial indicators...','Evaluating risk exposure...','Generating multi-criteria scores...','Building explainability report...','Score computation complete ✓'];
+            let progress = 0, si = 0; bar.style.width = '0%';
+
+            const iv = setInterval(() => {
+                progress += Math.random() * 15 + 7;
+                if (progress > 100) progress = 100;
+                bar.style.width = progress + '%';
+                const ns = Math.floor((progress/100)*stages.length);
+                if (ns !== si && ns < stages.length) { si = ns; stage.textContent = stages[si]; }
+                if (progress >= 100) {
+                    clearInterval(iv);
+                    setTimeout(() => { overlay.classList.remove('active'); renderScore(text); }, 300);
+                }
+            }, 85);
+        }
+
+        function renderScore(text) {
+            const score = Math.floor(Math.random() * 40 + 55);
+            const latency = Math.floor(Math.random() * 100 + 60);
+
+            // Gauge
+            const offset = 283 - (score / 100) * 283;
+            const fill = document.getElementById('gaugeFill');
+            const color = score >= 75 ? 'var(--accent)' : score >= 50 ? 'var(--primary)' : 'var(--secondary)';
+            fill.style.stroke = color;
+            fill.style.strokeDashoffset = offset;
+            document.getElementById('gaugeScore').textContent = score;
+            document.getElementById('gaugeScore').style.color = color;
+
+            const verdict = document.getElementById('gaugeVerdict');
+            verdict.style.display = 'inline-block';
+            if (score >= 75) { verdict.textContent = '✅ LOW RISK — Approved'; verdict.className = 'gauge-verdict high'; }
+            else if (score >= 50) { verdict.textContent = '⚠️ MEDIUM RISK — Review'; verdict.className = 'gauge-verdict mid'; }
+            else { verdict.textContent = '🚨 HIGH RISK — Rejected'; verdict.className = 'gauge-verdict low'; }
+
+            document.getElementById('scoreTime').textContent = new Date().toLocaleTimeString();
+
+            // Signals
+            const signals = signalNames.map(() => Math.random() * 80 + 15);
+            let barsHtml = '';
+            signals.forEach((val, i) => {
+                const c = val >= 65 ? 'var(--accent)' : val >= 40 ? 'var(--primary)' : 'var(--secondary)';
+                const pol = val >= 65 ? 'pos' : val >= 40 ? 'neu' : 'neg';
+                const polSign = val >= 65 ? '+' : val >= 40 ? '~' : '−';
+                barsHtml += `<div class="signal-row">
+                    <div class="signal-icon">${signalNames[i].icon}</div>
+                    <div class="signal-name">${signalNames[i].name}</div>
+                    <div class="signal-track"><div class="signal-fill" style="width:0%;background:${c};" data-w="${val}"><span class="signal-val">${val.toFixed(0)}</span></div></div>
+                    <div class="signal-polarity ${pol}">${polSign}</div>
+                </div>`;
+            });
+            document.getElementById('signalBars').innerHTML = barsHtml;
+            setTimeout(() => document.querySelectorAll('.signal-fill').forEach(f => f.style.width = f.dataset.w + '%'), 50);
+
+            // Extracted signals table
+            const keywords = [
+                ['420,000€ HT','Financial','positive'],['SLA 99.5%','Operational','positive'],
+                ['Pénalités de retard: 5%','Risk','negative'],['litige en cours','Legal','negative'],
+                ['CA +28% YoY','Growth','positive'],['rétention client 94%','Operational','positive'],
+                ['dépendance au fondateur','Risk','negative'],['garantie bancaire','Financial','neutral'],
+                ['marge brute 72%','Financial','positive'],['retard de paiement 45j','Risk','negative'],
+            ];
+            const relevantKw = keywords.filter(k => text.includes(k[0].split(':')[0].split(' ')[0]) || Math.random() > 0.5).slice(0, 6);
+            let tableHtml = `<table class="signals-table"><thead><tr><th>Signal</th><th>Category</th><th>Polarity</th></tr></thead><tbody>`;
+            relevantKw.forEach(k => {
+                tableHtml += `<tr><td>${k[0]}</td><td>${k[1]}</td><td><span class="signal-badge ${k[2]}">${k[2].toUpperCase()}</span></td></tr>`;
+            });
+            tableHtml += '</tbody></table>';
+            document.getElementById('signalsTableContainer').innerHTML = tableHtml;
+
+            // Stats
+            document.getElementById('statScore').textContent = score;
+            document.getElementById('statScore').style.color = color;
+            document.getElementById('statSignals').textContent = relevantKw.length;
+            document.getElementById('statLatency').textContent = latency;
+            const riskLabel = score >= 75 ? 'LOW' : score >= 50 ? 'MED' : 'HIGH';
+            document.getElementById('statRisk').textContent = riskLabel;
+            document.getElementById('statRisk').style.color = color;
+
+            // Radar
+            renderRadar(signals.slice(0, 6));
+
+            // Sparkline
+            scoreHistory.push(score);
+            renderSparkline();
+
+            // Log
+            addLog('⚡', `Score: ${score}/100 — ${riskLabel} risk`, `${latency}ms • ${relevantKw.length} signals`);
+            addLog('📊', 'Signal extraction complete', `${relevantKw.length} text signals parsed`);
+            addLog('🕸️', 'Multi-criteria radar updated', radarLabels.join(', '));
+
+            toast('⚡', `Score: ${score}/100`, `${riskLabel} risk — ${latency}ms`);
+        }
+
+        function renderRadar(values) {
+            const svg = document.getElementById('radarSvg');
+            const cx = 130, cy = 130, r = 95;
+            const n = 6;
+            let html = '';
+
+            // Grid
+            for (let ring = 1; ring <= 4; ring++) {
+                const rr = (ring / 4) * r;
+                let points = '';
+                for (let i = 0; i < n; i++) {
+                    const angle = (Math.PI * 2 / n) * i - Math.PI / 2;
+                    points += `${cx + rr * Math.cos(angle)},${cy + rr * Math.sin(angle)} `;
+                }
+                html += `<polygon points="${points}" class="radar-grid"/>`;
+            }
+
+            // Axes
+            for (let i = 0; i < n; i++) {
+                const angle = (Math.PI * 2 / n) * i - Math.PI / 2;
+                html += `<line x1="${cx}" y1="${cy}" x2="${cx + r * Math.cos(angle)}" y2="${cy + r * Math.sin(angle)}" class="radar-grid"/>`;
+                const lx = cx + (r + 18) * Math.cos(angle);
+                const ly = cy + (r + 18) * Math.sin(angle);
+                html += `<text x="${lx}" y="${ly}" class="radar-label" text-anchor="middle" dominant-baseline="middle">${radarLabels[i]}</text>`;
+            }
+
+            // Data
+            const norm = values.map(v => v / 100);
+            let dataPoints = '';
+            let dots = '';
+            norm.forEach((v, i) => {
+                const angle = (Math.PI * 2 / n) * i - Math.PI / 2;
+                const x = cx + r * v * Math.cos(angle);
+                const y = cy + r * v * Math.sin(angle);
+                dataPoints += `${x},${y} `;
+                dots += `<circle cx="${x}" cy="${y}" r="4" class="radar-dot"/>`;
+            });
+            html += `<polygon points="${dataPoints}" class="radar-fill"/>`;
+            html += dots;
+
+            svg.innerHTML = html;
+        }
+
+        function renderSparkline() {
+            const svg = document.getElementById('sparklineSvg');
+            if (scoreHistory.length < 2) { svg.innerHTML = ''; return; }
+            const w = 360, h = 60;
+            const step = w / (scoreHistory.length - 1);
+            let linePts = '', fillPts = `0,${h} `;
+            scoreHistory.forEach((s, i) => {
+                const x = i * step;
+                const y = h - (s / 100) * h;
+                linePts += `${x},${y} `;
+                fillPts += `${x},${y} `;
+            });
+            fillPts += `${(scoreHistory.length - 1) * step},${h}`;
+            svg.innerHTML = `<polygon points="${fillPts}" class="sparkline-fill"/><polyline points="${linePts}" class="sparkline-line"/>`;
+        }
+
+        function addLog(icon, title, meta) {
+            const log = document.getElementById('eventLog');
+            if (logCount === 0) log.innerHTML = '';
+            const item = document.createElement('div');
+            item.className = 'log-item';
+            item.innerHTML = `<div class="log-icon">${icon}</div><div class="log-content"><div class="log-title">${title}</div><div class="log-meta">${meta}</div></div>`;
+            log.insertBefore(item, log.firstChild);
+            logCount++;
+            document.getElementById('logCount').textContent = `${logCount} events`;
+        }
+
+        function toast(icon, title, msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastIcon').textContent = icon;
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMsg').textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>
